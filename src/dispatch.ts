@@ -1,27 +1,19 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { link, open, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { key, object, time } from "./activity.js";
+import { digest } from "./hash.js";
 import { ingest, inventory, originals, readJSON } from "./ingest.js";
-import { checkClips, compare, observations, scope } from "./observations.js";
+import { checkClips, observations, scope } from "./observations.js";
 import { assemble } from "./session.js";
+
+export { digest } from "./hash.js";
 
 export interface Input {
   manifest: string;
   directory: string;
   observations: string;
   width: number;
-}
-
-function canonical(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
-  return "{" + Object.entries(value).sort(([a], [b]) => compare(a, b))
-    .map(([k, v]) => JSON.stringify(k) + ":" + canonical(v)).join(",") + "}";
-}
-
-export function digest(value: unknown) {
-  return createHash("sha256").update(canonical(value)).digest("hex");
 }
 
 export async function preview(input: Input, cutoff: number) {
@@ -45,6 +37,17 @@ export async function preview(input: Input, cutoff: number) {
   };
 }
 type Report = Awaited<ReturnType<typeof preview>>;
+
+export type Directory = Awaited<ReturnType<typeof scope>>;
+export type Check = ReturnType<typeof observations>[number];
+
+export async function readDirectory(path: string) {
+  return scope(await readJSON(path));
+}
+
+export async function readChecks(path: string) {
+  return observations(await readJSON(path));
+}
 
 export async function writeOnce(path: string, document: unknown) {
   const staging = join(dirname(path), "." + basename(path) + "." + randomUUID());

@@ -46,20 +46,28 @@ export function scope(raw: unknown): Scope {
   return { show: key(input.show, "show"), rooms, seats };
 }
 
+export function observation(item: unknown): Observation {
+  const row = object(item, ["id", "session", "clip", "seat", "seen", "start", "end", "verdict"], "observation");
+  const start = time(row.start, "start");
+  const end = time(row.end, "end", start + 1);
+  if (row.verdict !== "confirmed" && row.verdict !== "obscured") throw new Error("invalid verdict");
+  return { id: key(row.id, "observation"), session: key(row.session, "session"), clip: key(row.clip, "clip"),
+    seat: key(row.seat, "seat"), seen: time(row.seen, "observation receipt", end),
+    start, end, verdict: row.verdict } satisfies Observation;
+}
+
+export function sortObservations(rows: Observation[]) {
+  return rows.slice().sort((a, b) => compare(a.id, b.id) || compare(a.seat, b.seat) || a.seen - b.seen
+    || compare(a.session, b.session) || compare(a.clip, b.clip) || a.start - b.start
+    || a.end - b.end || compare(a.verdict, b.verdict));
+}
+
 export function observations(raw: unknown): Observation[] {
   const input = object(raw, ["checks"], "observations");
-  return list(input.checks, 20000, item => {
-    const row = object(item, ["id", "session", "clip", "seat", "seen", "start", "end", "verdict"], "observation");
-    const start = time(row.start, "start");
-    const end = time(row.end, "end", start + 1);
-    if (row.verdict !== "confirmed" && row.verdict !== "obscured") throw new Error("invalid verdict");
-    return { id: key(row.id, "observation"), session: key(row.session, "session"), clip: key(row.clip, "clip"),
-      seat: key(row.seat, "seat"), seen: time(row.seen, "observation receipt", end),
-      start, end, verdict: row.verdict } satisfies Observation;
-  }).sort((a, b) => compare(a.id, b.id) || compare(a.seat, b.seat) || a.seen - b.seen
-      || compare(a.session, b.session) || compare(a.clip, b.clip) || a.start - b.start
-      || a.end - b.end || compare(a.verdict, b.verdict));
+  return sortObservations(list(input.checks, 20000, observation));
 }
+
+
 
 type Clip = Extract<Activity, { type: "clip" }>;
 

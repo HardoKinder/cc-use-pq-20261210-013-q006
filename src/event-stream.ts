@@ -1,28 +1,33 @@
 const maxLine = 16 * 1024;
 const maxPayload = 64 * 1024;
 const decode = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-const kinds = ["open", "step", "answer", "clip", "close"] as const;
-type Kind = (typeof kinds)[number];
+export const activityKinds = ["open", "step", "answer", "clip", "close"] as const;
+const defaultKinds: readonly string[] = activityKinds;
 
 export type Frame = { source: string; begin: number; end: number } & (
-  | { ok: true; type: Kind; id: string; data: unknown }
+  | { ok: true; type: string; id: string; data: unknown }
   | { ok: false; reason: string }
 );
 
 export class EventStream {
   private readonly line = Buffer.allocUnsafe(maxLine);
   private readonly data: string[] = [];
+  private readonly kinds: readonly string[];
   private size = 0;
   private dataBytes = 0;
   private offset = 0;
   private begin = 0;
   private overlong = false;
-  private type?: Kind;
+  private type?: string;
   private id?: string;
   private error?: string;
   private closed = false;
 
-  constructor(private readonly source: string, private readonly emit: (frame: Frame) => void) {}
+  constructor(private readonly source: string, private readonly emit: (frame: Frame) => void,
+      kinds: readonly string[] = defaultKinds) {
+    if (!kinds.length || new Set(kinds).size !== kinds.length) throw new Error("invalid event kinds");
+    this.kinds = kinds;
+  }
 
   private reset() {
     this.data.length = 0;
@@ -65,7 +70,7 @@ export class EventStream {
     const name = at >= 0 ? value.slice(0, at) : value;
     const field = at >= 0 ? value.slice(at + 1).replace(/^ /, "") : "";
     if (name === "event") {
-      const kind = kinds.find(item => item === field);
+      const kind = this.kinds.find(item => item === field);
       if (!kind || this.type) this.fail("invalid event type");
       else this.type = kind;
     } else if (name === "id") {

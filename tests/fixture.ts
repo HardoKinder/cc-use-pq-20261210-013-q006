@@ -31,11 +31,12 @@ export async function fixture(first = checksumSource, second = answer + close, c
   const root = await mkdtemp(join(tmpdir(), "roadshow-"));
   const get = (name: string) => join(root, name);
   const json = (name: string, value: unknown) => writeFile(get(name), JSON.stringify(value));
+  const write = (name: string, value: string) => writeFile(get(name), value);
   await Promise.all([
     writeFile(get("front.txt"), first), writeFile(get("back.txt"), second),
     json("directory.json", room), json("observations.json", { checks }),
     json("sources.json", { sources: [{ id: "Back", path: "back.txt" }, { id: "Front", path: "front.txt" }] }),
   ]);
-  return { get, json, input: { manifest: get("sources.json"), directory: get("directory.json"),
+  return { get, json, write, input: { manifest: get("sources.json"), directory: get("directory.json"),
     observations: get("observations.json"), width: 4096 }, close: () => rm(root, { recursive: true, force: true }) };
 }

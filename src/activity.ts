@@ -48,33 +48,36 @@ const common = ["sequence", "minute", "received", "seat"];
 const fields = {
   open: ["team", "room"], step: ["tool", "result", "note"], answer: ["topic", "text"],
   clip: ["clip", "start", "end", "access"], close: ["outcome"],
-};
+} as const satisfies Record<string, string[]>;
+type ActivityType = keyof typeof fields;
 
-export function activity(frame: Good): Activity {
-  const data = object(frame.data, [...common, ...fields[frame.type]], frame.type);
+export function activity(frame: Good) {
+  if (!Object.hasOwn(fields, frame.type)) throw new Error("invalid event type");
+  const type = frame.type as ActivityType;
+  const data = object(frame.data, [...common, ...fields[type]], type);
   const minute = time(data.minute, "event time");
   const base = {
     session: frame.id, sequence: time(data.sequence, "event sequence", 1),
     minute, received: time(data.received, "event receipt", minute), seat: key(data.seat, "seat"),
     span: { source: frame.source, begin: frame.begin, end: frame.end },
   };
-  switch (frame.type) {
+  switch (type) {
     case "open":
-      return { ...base, type: frame.type, team: key(data.team, "team"), room: key(data.room, "room") };
+      return { ...base, type, team: key(data.team, "team"), room: key(data.room, "room") } as Activity;
     case "step":
       if (data.result !== "done" && data.result !== "error") throw new Error("invalid step result");
-      return { ...base, type: frame.type, tool: key(data.tool, "tool"), result: data.result,
-        note: description(data.note, "note") };
+      return { ...base, type, tool: key(data.tool, "tool"), result: data.result,
+        note: description(data.note, "note") } as Activity;
     case "answer":
-      return { ...base, type: frame.type, topic: key(data.topic, "topic"), text: description(data.text, "answer") };
+      return { ...base, type, topic: key(data.topic, "topic"), text: description(data.text, "answer") } as Activity;
     case "clip": {
       if (data.access !== "public" && data.access !== "internal") throw new Error("invalid access");
       const start = time(data.start, "clip start");
       const end = time(data.end, "clip end", start + 1);
-      return { ...base, type: frame.type, clip: key(data.clip, "clip"), start, end, access: data.access };
+      return { ...base, type, clip: key(data.clip, "clip"), start, end, access: data.access } as Activity;
     }
     case "close":
       if (data.outcome !== "complete" && data.outcome !== "abandoned") throw new Error("invalid outcome");
-      return { ...base, type: frame.type, outcome: data.outcome };
+      return { ...base, type, outcome: data.outcome } as Activity;
   }
 }

@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
-import { evidence, issue, preview, publicList, verify } from "./dispatch.js";
+import { evidence, issue, preview, publicList, verify, writeOnce } from "./dispatch.js";
+import { intake, ledgerDigest, observerLedger, verifyObserverLedger } from "./observer-receipts.js";
 import { reconcile, saveReconciliation, verifyReconciliation } from "./acceptance-receipts.js";
 import { schedule } from "./programme.js";
 import { compareSchedules, issueSchedule, verifySchedule } from "./programme-archive.js";
@@ -22,6 +23,9 @@ const commands: Record<string, string[]> = {
   "compare-schedules": ["before", "after"],
   reconcile: ["report", "receipts", "cutoff", "output"],
   "verify-reconciliation": ["report", "receipts", "audit"],
+  "observer-intake": ["report", "directory", "receipts", "cutoff"],
+  "observer-ledger": ["report", "directory", "receipts", "cutoff", "output"],
+  "verify-observer-ledger": ["report", "directory", "receipts", "ledger"],
   preview: [...core, "cutoff"], issue: [...core, "cutoff", "output"],
   verify: [...core, "report"], evidence: ["report", "manifest", "session"], public: ["report"],
 };
@@ -87,6 +91,20 @@ async function main([name, ...args]: string[]) {
       : reconcile(get("report"), get("receipts"), at);
   }
   if (name === "verify-reconciliation") return verifyReconciliation(get("report"), get("receipts"), get("audit"));
+  if (name === "observer-intake") {
+    const cutoff = parsed.values.cutoff === undefined ? undefined : number(parsed.values.cutoff, "observer cutoff");
+    return intake(get("directory"), get("receipts"), get("report"), cutoff);
+  }
+  if (name === "observer-ledger") {
+    const cutoff = parsed.values.cutoff === undefined ? undefined : number(parsed.values.cutoff, "observer cutoff");
+    const ledger = await observerLedger(get("directory"), get("receipts"), get("report"), cutoff);
+    const envelope = { checksum: ledgerDigest(ledger), ledger };
+    await writeOnce(get("output"), envelope);
+    return envelope;
+  }
+  if (name === "verify-observer-ledger") {
+    return verifyObserverLedger(get("directory"), get("receipts"), get("report"), get("ledger"));
+  }
   if (name === "changes") return changes(get("before"), get("after"));
   if (name === "evidence") return evidence(get("report"), get("manifest"), key(get("session"), "session"));
   if (name === "public") return publicList(get("report"));

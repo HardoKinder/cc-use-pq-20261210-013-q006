@@ -14,7 +14,7 @@
 
 ## 使用
 
-使用 Node.js 22 和锁定依赖构建。npm run desk -- --help 可查看入口。preview、issue 按收件截止时间计算结论。verify 用原始输入复算。evidence 面向工作人员复核原字节，public 只列出准许发布的片段。changes 比较两个期次。reconcile 和 verify-reconciliation 对签发范围及实际交付接收记录进行复核。
+使用 Node.js 22 和锁定依赖构建。npm run desk -- --help 可查看入口。preview、issue 按收件截止时间计算结论。verify 用原始输入复算。evidence 面向工作人员复核原字节，public 只列出准许发布的片段。changes 比较两个期次。reconcile 和 verify-reconciliation 对签发范围及实际交付接收记录进行复核。observer-intake 与 observer-ledger 处理观察席收件流，verify-observer-ledger 复算原件账。
 
 npm test 执行全部测试。npm run acceptance 验收早晚两期、逐字节解析、独立观察、原件核对和历史档复算。
 
@@ -25,3 +25,14 @@ schedule 读取 show-programme/1 计划。该计划指定 show、report、editio
 venue 对照已签发安排核对 show-venue/1 格式的真实放映复核。填写 programme 摘要、show、具备房间资格的 seats 和 observations。观察行记载 id、seat、request、room、from、to、recorded、audience 和 result。结果为 played、interrupted 或 cancelled。有争议的记录与未经授权的来源分别显示。verify-venue 用原始材料复核已经签发的核对单。
 
 triage 汇总已签发的异常。followup 对比不同期次。audit-intake 复查某个来件原始半开字节区间里与异常相交的确切记录，可能损坏的原文以 Base64 回传。recover 可对原始问题提供另行签认的补证、豁免和重新打开。show-repairs/1 修复日志需绑定原报告摘要和实际问题内容，记录 desks 和 tickets。问题不因其他报告中存在相似条目而被关闭。
+
+## 观察席收件流
+
+observer-intake 读取连续的观察收件流。摘要 show-observers/1 指定 show、可选的 report 和 channels；每条 channel 有唯一 id 与本地相对 path，各 path 是同一事件流协议的分文件（event 为 delivery，id 为披露编号 copy）。每条 delivery 的 data 含 received、依先后排列的 chain（每跳 seat 与 received）、可选的 declared（sha256 与 length）以及可选的 original（base64 原文字节），并可有说明 note。首跳是实际观察席，末跳是上传席位。declared 与 original 必须同时送达；只有一半时该披露编号标为待核，不进入证据数。
+
+observer-intake 把每个编号归入独立观察、转交原件或冒用三种来件：直送（chain 只有观察席本人）是独立观察；经主持等登记席位转交的原件按首跳登记为真正观察者，上传席位只作参考；文字内登记的观察席与来件首跳不符、或主体由多个观察席署名、或转交席位无资格时判为冒用并逐条列出。两个渠道交来同一编号但内容或登记摘要不符时，整个编号标为待核并列为 contested，不能凑进证据数；同编号完全相同的重复来件按摘要去重。applied 表示接受的观察是否正是已签发报告 inputs.checks 的来源，releaseFingerprint 与 acceptedFingerprint 分别给出已签发与本次接受的观察指纹。
+
+coverage 逐个已选片段显示独立观察数 independent、是否两名独立观察都覆盖 both，以及仍未核的来件。只有一个独立确认或仍有待核来件时，片段不会被两名独立观察覆盖。
+
+observer-ledger 给复核员出具原件账：每条来件记下它在渠道文件中的半开字节区间与 Base64 原文，复算 declared 的字节数与摘要，按 chain 核对实际转交链与最初观察席，列出每条观察对应的已签发范围。同一编号下两份不同的原件（例如倒换同一披露下的两个文本）即使各自登记摘要都能对上，也会因同编号内容不符标为 contested，并在 totals.swaps 中计数。verify-observer-ledger 用原始材料复算整份账。
+
