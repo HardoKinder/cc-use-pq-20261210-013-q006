@@ -1,7 +1,7 @@
 const maxLine = 16 * 1024;
 const maxPayload = 64 * 1024;
 const decode = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-const kinds = ["open", "step", "answer", "clip", "close"] as const;
+const kinds = ["open", "step", "answer", "clip", "close", "note"] as const;
 type Kind = (typeof kinds)[number];
 
 export type Frame = { source: string; begin: number; end: number } & (

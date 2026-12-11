@@ -51,6 +51,7 @@ const fields = {
 };
 
 export function activity(frame: Good): Activity {
+  if (frame.type === "note") throw new Error("unexpected note event");
   const data = object(frame.data, [...common, ...fields[frame.type]], frame.type);
   const minute = time(data.minute, "event time");
   const base = {

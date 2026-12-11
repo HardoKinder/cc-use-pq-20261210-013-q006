@@ -8,6 +8,7 @@ import { issueVenue, venueReview, verifyVenue } from "./screen-log.js";
 import { issueRecovery, recovery, verifyRecovery } from "./recovery-cases.js";
 import { auditIntake } from "./intake-audit.js";
 import { changes } from "./reconciliation.js";
+import { issueWitness, verifyWitness, witness } from "./witness.js";
 import { key, time } from "./activity.js";
 
 const core = ["manifest", "directory", "observations", "width"];
@@ -24,6 +25,8 @@ const commands: Record<string, string[]> = {
   "verify-reconciliation": ["report", "receipts", "audit"],
   preview: [...core, "cutoff"], issue: [...core, "cutoff", "output"],
   verify: [...core, "report"], evidence: ["report", "manifest", "session"], public: ["report"],
+  witness: ["report", "directory", "desk", "manifest", "width", "cutoff", "output"],
+  "verify-witness": ["report", "directory", "desk", "manifest", "width", "ledger"],
 };
 
 function number(value: string | undefined, label: string, minimum = 0) {
@@ -88,6 +91,13 @@ async function main([name, ...args]: string[]) {
   }
   if (name === "verify-reconciliation") return verifyReconciliation(get("report"), get("receipts"), get("audit"));
   if (name === "changes") return changes(get("before"), get("after"));
+  if (name === "witness" || name === "verify-witness") {
+    const input = { report: get("report"), directory: get("directory"), desk: get("desk"),
+      manifest: get("manifest"), width: number(parsed.values.width ?? "8192", "width", 1) };
+    if (name === "verify-witness") return verifyWitness(input, get("ledger"));
+    const cutoff = number(get("cutoff"), "witness cutoff");
+    return parsed.values.output ? issueWitness(input, cutoff, parsed.values.output) : witness(input, cutoff);
+  }
   if (name === "evidence") return evidence(get("report"), get("manifest"), key(get("session"), "session"));
   if (name === "public") return publicList(get("report"));
   const inputs = { manifest: get("manifest"), directory: get("directory"), observations: get("observations"),
